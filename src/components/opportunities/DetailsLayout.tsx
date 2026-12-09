@@ -84,8 +84,9 @@ export default function DetailsLayout({
 }: DetailsLayoutProps) {
   const router = useRouter();
   const { activeProfileId } = useProfile();
-  const { user, openAuthModal } = useAuth();
+  const { user, openAuthModal, showAuthModal } = useAuth();
   const { isOpen: isChatOpen } = useChatVisibility();
+  const hideFloatingCta = showAuthModal || isChatOpen;
   const { isFavorited: isFavoritedContext, toggleFavorite } = useFavorites();
   const isActuallyFavorited = isFavorited !== undefined ? isFavorited : isFavoritedContext(opportunity.id);
   const [pendingApply, setPendingApply] = React.useState(false);
@@ -1069,9 +1070,9 @@ export default function DetailsLayout({
               ? { left: floatingCtaBounds.left, right: 'auto', width: floatingCtaBounds.width }
               : {}),
             ...(shouldPortalCta || (portalTarget !== null && !isDesktop)
-              ? { visibility: floatingCtaPosition.visible && !isChatOpen && (!shouldPortalCta || (floatingCtaBounds !== null && floatingCtaBounds.width > 0)) ? 'visible' : 'hidden' }
+              ? { visibility: floatingCtaPosition.visible && (!shouldPortalCta || (floatingCtaBounds !== null && floatingCtaBounds.width > 0)) ? 'visible' : 'hidden' }
               : {}),
-            ...(isChatOpen ? { visibility: 'hidden', pointerEvents: 'none' } : {}),
+            ...(hideFloatingCta ? { visibility: 'hidden', pointerEvents: 'none' } : {}),
           }}
         >
           {applyError && <p className="text-center text-xs text-red-500 font-medium bg-white px-3 py-1 rounded-full shadow-md">{applyError}</p>}
