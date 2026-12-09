@@ -37,10 +37,15 @@ vi.mock('@/lib/supabase', () => {
 });
 
 let mockUser: { id: string } | null = { id: 'auth-user-001' };
+let mockShowAuthModal = false;
 const mockOpenAuthModal = vi.fn();
 
 vi.mock('@/contexts/AuthContext', () => ({
-  useAuth: () => ({ user: mockUser, openAuthModal: mockOpenAuthModal }),
+  useAuth: () => ({
+    user: mockUser,
+    showAuthModal: mockShowAuthModal,
+    openAuthModal: mockOpenAuthModal,
+  }),
 }));
 
 vi.mock('@/contexts/ProfileContext', () => ({
@@ -138,6 +143,7 @@ const order: string[] = [];
 beforeEach(() => {
   vi.clearAllMocks();
   mockShouldOpenDrawer = false;
+  mockShowAuthModal = false;
   vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
     if (this.dataset.testid === 'opportunity-cards-area') {
       return { left: 100, width: 800 } as DOMRect;
@@ -588,6 +594,75 @@ describe('floating CTA and Cloudinha', () => {
 });
 
 describe('usuário não logado', () => {
+  it.each([
+    { viewport: 'desktop no topo', width: 1280, footerNear: false },
+    { viewport: 'desktop perto do rodapé', width: 1280, footerNear: true },
+    { viewport: 'mobile', width: 390, footerNear: false },
+  ])('oculta o CTA durante o login e restaura a posição em $viewport', async ({ width, footerNear }) => {
+    const originalWidth = window.innerWidth;
+    Object.defineProperty(window, 'innerWidth', { configurable: true, value: width });
+    const footer = document.createElement('footer');
+    document.body.appendChild(footer);
+    const initialFooterTop = footerNear ? 420 : window.innerHeight + 200;
+    let footerTop = initialFooterTop;
+    vi.spyOn(footer, 'getBoundingClientRect').mockImplementation(() => ({ top: footerTop } as DOMRect));
+    mockUser = null;
+    mockOpenAuthModal.mockImplementationOnce(() => { mockShowAuthModal = true; });
+    const opportunity = partnerOpp();
+    const ui = () => <DetailsLayout opportunity={opportunity} />;
+    try {
+      const view = render(ui());
+      const cta = screen.getByTestId('floating-apply-cta');
+      const button = await screen.findByRole('button', { name: 'Candidatar Agora' });
+      const initialBottom = width >= 768
+        ? Math.max(24, window.innerHeight - initialFooterTop + 40)
+        : 24;
+      await waitFor(() => expect(cta).toHaveStyle({ bottom: `${initialBottom}px`, visibility: 'visible' }));
+
+      fireEvent.click(button);
+      expect(mockOpenAuthModal).toHaveBeenCalledWith('LOGIN');
+      expect(mockShowAuthModal).toBe(true);
+      view.rerender(ui());
+      expect(cta).toHaveStyle({ visibility: 'hidden', pointerEvents: 'none' });
+      expect(screen.queryByRole('button', { name: 'Candidatar Agora' })).toBeNull();
+
+      if (footerNear) {
+        footerTop = 10;
+        fireEvent.scroll(window);
+        await waitFor(() => expect(cta).toHaveStyle({ bottom: `${window.innerHeight + 30}px` }));
+      }
+      mockShowAuthModal = false;
+      view.rerender(ui());
+      if (footerNear) {
+        expect(cta).toHaveStyle({ visibility: 'hidden' });
+        footerTop = initialFooterTop;
+        fireEvent.scroll(window);
+      }
+      await waitFor(() => expect(cta).toHaveStyle({ bottom: `${initialBottom}px`, visibility: 'visible' }));
+      expect(cta.style.pointerEvents).toBe('');
+      expect(button).toBeVisible();
+    } finally {
+      footer.remove();
+      Object.defineProperty(window, 'innerWidth', { configurable: true, value: originalWidth });
+    }
+  });
+
+  it('mantém o CTA oculto se o login fechar com a Cloudinha aberta', async () => {
+    mockShowAuthModal = true;
+    const opportunity = partnerOpp();
+    const ui = () => <><DetailsLayout opportunity={opportunity} /><ChatFAB /></>;
+    const view = render(ui());
+    const cta = screen.getByTestId('floating-apply-cta');
+    expect(cta).toHaveStyle({ visibility: 'hidden', pointerEvents: 'none' });
+    fireEvent.click(screen.getByRole('button', { name: 'Abrir Cloudinha' }));
+    mockShowAuthModal = false;
+    view.rerender(ui());
+    expect(cta).toHaveStyle({ visibility: 'hidden', pointerEvents: 'none' });
+    fireEvent.click(screen.getByRole('button', { name: 'Fechar drawer' }));
+    await waitFor(() => expect(cta).toBeVisible());
+    expect(cta.style.pointerEvents).toBe('');
+  });
+
   it('abre o AuthModal, sem janela e sem evento', async () => {
     mockUser = null;
 
