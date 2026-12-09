@@ -158,16 +158,14 @@ export default function ChatFAB() {
         ref={fab}
         type="button"
         onClick={handleToggle}
-        className="fixed z-30 flex items-center justify-center rounded-full shadow-lg transition-all hover:scale-105 active:scale-95 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-nubo-primary-dark"
+        className="fixed z-30 flex items-center justify-center rounded-full bg-nubo-primary-dark shadow-lg transition-all hover:scale-105 active:scale-95 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-nubo-primary-dark"
         style={{
           bottom: 'calc(env(safe-area-inset-bottom) + 112px)',
           right: '16px',
           width: 52,
           height: 52,
-          background: isOpen
-            ? 'rgba(255,255,255,0.9)'
-            : 'linear-gradient(135deg, #3092bb 0%, #024F86 100%)',
-          border: isOpen ? '2px solid rgba(56,177,228,0.4)' : (!isOpen && hasPriorityMessage ? '2px solid rgba(56,177,228,0.7)' : 'none'),
+          backgroundColor: isOpen ? 'rgba(255,255,255,0.9)' : undefined,
+          border: isOpen ? '2px solid rgba(56,177,228,0.4)' : '2px solid white',
           boxShadow: !isOpen && hasPriorityMessage
             ? '0 8px 32px rgba(56,177,228,0.55)'
             : '0 8px 24px rgba(2,79,134,0.35)',
@@ -178,14 +176,14 @@ export default function ChatFAB() {
         {isOpen ? (
           <X size={22} style={{ color: '#3092bb' }} />
         ) : (
-          <div className="relative w-full h-full rounded-full overflow-hidden">
-            <Image
-              src="/assets/cloudinha.jpeg"
-              alt="Cloudinha"
-              fill
-              className="object-cover"
-            />
-          </div>
+          <Image
+            src="/assets/cloudinha-oficial.png"
+            alt=""
+            width={1122}
+            height={850}
+            sizes="40px"
+            className="aspect-[1122/850] h-auto w-10 object-contain"
+          />
         )}
 
         {/* Badge de notificação */}

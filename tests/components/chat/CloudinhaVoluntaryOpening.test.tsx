@@ -33,9 +33,9 @@ vi.mock('@/lib/supabase', () => ({
   },
 }));
 vi.mock('next/image', () => ({
-  default: ({ alt, src }: React.ImgHTMLAttributes<HTMLImageElement>) => (
+  default: ({ alt, src, width, height, sizes, className }: React.ImgHTMLAttributes<HTMLImageElement>) => (
     // eslint-disable-next-line @next/next/no-img-element
-    <img alt={alt} src={src} />
+    <img alt={alt} src={src} width={width} height={height} sizes={sizes} className={className} />
   ),
 }));
 vi.mock('next/navigation', () => ({ usePathname: () => mocks.route, useRouter: () => ({ push: vi.fn() }) }));
@@ -94,6 +94,32 @@ describe('convite voluntário nas páginas de detalhe', () => {
     expect(drawer()).toBeNull();
     expect(tutorialCalls()).toHaveLength(0);
     expect(mocks.stream.mock.calls.filter(([request]) => request.chatInput === 'page_context')).toHaveLength(authenticated ? 1 : 0);
+  });
+
+  it('exibe o ícone oficial no FAB preservando área, proporção e nome acessível', async () => {
+    await act(async () => { render(chat()); });
+    const fab = screen.getByRole('button', { name: open });
+    const icon = fab.querySelector('img');
+    expect(fab).toHaveStyle({ width: '52px', height: '52px' });
+    expect(fab).toHaveClass('rounded-full', 'bg-nubo-primary-dark', 'hover:scale-105', 'focus-visible:outline');
+    expect(icon).toHaveAttribute('src', '/assets/cloudinha-oficial.png');
+    expect(icon).toHaveAttribute('width', '1122');
+    expect(icon).toHaveAttribute('height', '850');
+    expect(icon).toHaveAttribute('sizes', '40px');
+    expect(icon).toHaveAttribute('alt', '');
+    expect(icon).toHaveClass('aspect-[1122/850]', 'h-auto', 'w-10', 'object-contain');
+  });
+
+  it('reexibe o ícone oficial após fechar o chat e mantém o avatar do cabeçalho', async () => {
+    await act(async () => { render(chat()); });
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: open })); });
+    const fab = screen.getByRole('button', { name: 'Fechar Cloudinha' });
+    expect(fab).toHaveAttribute('aria-expanded', 'true');
+    expect(fab.querySelector('img')).toBeNull();
+    expect(screen.getByAltText('Cloudinha Avatar')).toHaveAttribute('src', '/assets/cloudinha.jpeg');
+    fireEvent.click(drawer()!);
+    expect(fab).toHaveAccessibleName(open);
+    expect(fab.querySelector('img')).toHaveAttribute('src', '/assets/cloudinha-oficial.png');
   });
 
   it('espera a autenticação e aplica a proteção também ao page_context', async () => {
