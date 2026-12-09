@@ -71,15 +71,18 @@ vi.mock('@/components/opportunities/OpportunityCard', () => ({ default: () => nu
 vi.mock('@/components/home/OpportunityCarousel', () => ({ default: () => null }));
 
 let mockShouldOpenDrawer = false;
-const mockSetShouldOpenDrawer = vi.fn((value: boolean) => { mockShouldOpenDrawer = value; });
+const mockClearDrawerRequest = vi.fn(() => { mockShouldOpenDrawer = false; });
 vi.mock('@/hooks/useSystemIntents', () => ({
   useSystemIntents: () => ({
     pendingMessages: [],
     unreadCount: 0,
     hasPriorityMessage: false,
     shouldOpenDrawer: mockShouldOpenDrawer,
-    setShouldOpenDrawer: mockSetShouldOpenDrawer,
-    consumeMessages: vi.fn(),
+    clearDrawerRequest: mockClearDrawerRequest,
+    onDrawerClosed: vi.fn(),
+    voluntaryLanding: false,
+    requestTutorial: vi.fn(),
+    tutorialMessage: null,
   }),
 }));
 vi.mock('@/components/chat/ChatDrawer', () => ({
@@ -484,6 +487,18 @@ describe('CTA MEC "Quero me Candidatar" — redirect rastreado', () => {
 });
 
 describe('floating CTA and Cloudinha', () => {
+  it('identifica Entender Match como uma ação explícita no controle de origem', async () => {
+    const intent = vi.fn();
+    window.addEventListener('cloudinha-intent', intent, { once: true });
+    const opportunity = mecOpp({ match_score: 72 });
+    render(<DetailsLayout opportunity={opportunity} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Entender Match' }));
+    expect(intent).toHaveBeenCalledWith(expect.objectContaining({
+      detail: { type: 'explain_match', source: 'user_action', metadata: { opportunity_id: opportunity.id } },
+    }));
+    await act(async () => {});
+  });
+
   it.each([
     ['SiSU', mecOpp(), 'Quero me Candidatar', '#3092bb'],
     ['ProUni', mecOpp({ type: 'prouni', opportunity_type: 'prouni' }), 'Quero me Candidatar', '#3092bb'],
@@ -553,7 +568,7 @@ describe('floating CTA and Cloudinha', () => {
       mockShouldOpenDrawer = true;
       view.rerender(<><DetailsLayout opportunity={partnerOpp()} /><ChatFAB /></>);
       await waitFor(() => expect(cta).toHaveStyle({ visibility: 'hidden', pointerEvents: 'none' }));
-      expect(mockSetShouldOpenDrawer).toHaveBeenCalledWith(false);
+      expect(mockClearDrawerRequest).toHaveBeenCalled();
       fireEvent.click(screen.getByRole('button', { name: 'Fechar drawer' }));
       expect(cta).toBeVisible();
       expect(button).toHaveTextContent('Continuar Rascunho');

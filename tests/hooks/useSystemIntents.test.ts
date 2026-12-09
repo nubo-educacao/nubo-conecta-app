@@ -21,7 +21,7 @@ describe('useSystemIntents', () => {
     // sessionStorage) no mount de qualquer usuário anônimo/autenticado. Sem isso,
     // o mock de streamChat (que não distingue chatInput) responde 2x por teste —
     // uma vez para page_context, outra para tutorial — inflando unreadCount etc.
-    sessionStorage.setItem('nubo_tutorial_shown', 'true');
+    sessionStorage.setItem('nubo_tutorial_completed', 'true');
   });
 
   afterEach(() => {
@@ -36,9 +36,9 @@ describe('useSystemIntents', () => {
     isDrawerOpen: false,
   };
 
-  it('dispara page_context em qualquer rota (backend decide se responde)', async () => {
+  it('dispara page_context e preserva a abertura automática fora das páginas de detalhe', async () => {
     vi.useRealTimers();
-    (usePathname as Mock).mockReturnValue('/oportunidades/opp-123');
+    (usePathname as Mock).mockReturnValue('/perfil');
 
     // Backend responde com texto real do LLM + metadata
     (streamChat as Mock).mockImplementation(async function* () {
@@ -81,7 +81,7 @@ describe('useSystemIntents', () => {
     expect(streamChat).not.toHaveBeenCalled();
   });
 
-  it('sinaliza shouldOpenDrawer se open_drawer=true', async () => {
+  it('retém o texto sem sinalizar shouldOpenDrawer quando page_context recebe open_drawer=true em um detalhe', async () => {
     vi.useRealTimers();
     (usePathname as Mock).mockReturnValue('/oportunidades/opp-789');
 
@@ -95,7 +95,8 @@ describe('useSystemIntents', () => {
     );
 
     await waitFor(() => {
-      expect(result.current.shouldOpenDrawer).toBe(true);
+      expect(result.current.pendingMessages[0]?.content).toBe('Resposta real da Cloudinha');
+      expect(result.current.shouldOpenDrawer).toBe(false);
     });
   });
 
