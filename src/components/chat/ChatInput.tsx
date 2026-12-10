@@ -8,16 +8,20 @@ import { Send } from 'lucide-react';
 
 interface ChatInputProps {
   onSend: (message: string) => void;
+  initialValue?: string;
+  onDraftChange?: (value: string) => void;
   disabled?: boolean;
   placeholder?: string;
 }
 
 export default function ChatInput({
   onSend,
+  initialValue = '',
+  onDraftChange,
   disabled = false,
   placeholder = 'Digite sua mensagem...',
 }: ChatInputProps) {
-  const [value, setValue] = useState('');
+  const [value, setValue] = useState(initialValue);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
 
   function handleSend() {
@@ -25,6 +29,7 @@ export default function ChatInput({
     if (!trimmed || disabled) return;
     onSend(trimmed);
     setValue('');
+    onDraftChange?.('');
     if (textareaRef.current) {
       textareaRef.current.style.height = 'auto';
     }
@@ -39,6 +44,7 @@ export default function ChatInput({
 
   function handleInput(e: React.ChangeEvent<HTMLTextAreaElement>) {
     setValue(e.target.value);
+    onDraftChange?.(e.target.value);
     // Auto-resize
     const el = e.target;
     el.style.height = 'auto';

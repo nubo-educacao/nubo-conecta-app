@@ -6,7 +6,7 @@
 //   Desktop: fixed side panel (right, 380px)
 
 import { useEffect, useRef } from 'react';
-import { X, CloudLightning } from 'lucide-react';
+import { X } from 'lucide-react';
 import { usePathname } from 'next/navigation';
 import Image from 'next/image';
 import { motion, AnimatePresence } from 'framer-motion';
@@ -20,32 +20,24 @@ import { useAuth } from '@/contexts/AuthContext';
 import { useProfile } from '@/contexts/ProfileContext';
 import { cn } from '@/lib/utils';
 import { ChatMessage } from '@/services/chatService';
+import { readCloudinhaDraft, writeCloudinhaDraft } from '@/lib/cloudinhaSession';
 
 interface ChatDrawerProps {
   onClose: () => void;
+  sessionId: string;
   initialMessages?: ChatMessage[];
+  tutorialMessage: ChatMessage | null;
+  manageFocus: boolean;
 }
 
-function genSessionId(): string {
-  return Math.random().toString(36).slice(2) + Date.now().toString(36);
-}
-
-const SESSION_KEY = 'nubo_chat_session';
-
-function getOrCreateSessionId(): string {
-  if (typeof window === 'undefined') return genSessionId();
-  const existing = sessionStorage.getItem(SESSION_KEY);
-  if (existing) return existing;
-  const id = genSessionId();
-  sessionStorage.setItem(SESSION_KEY, id);
-  return id;
-}
-
-export default function ChatDrawer({ onClose, initialMessages = [] }: ChatDrawerProps) {
+export default function ChatDrawer({
+  onClose, sessionId, initialMessages = [], tutorialMessage, manageFocus,
+}: ChatDrawerProps) {
   const pathname = usePathname();
   const { user, session, setShowAuthModal } = useAuth();
   const { activeProfileId } = useProfile();
-  const sessionId = useRef(getOrCreateSessionId()).current;
+  const closeButton = useRef<HTMLButtonElement>(null);
+  const hasManagedFocus = useRef(false);
 
   const { intro_message, starters } = useConversationStarters(pathname);
 
@@ -56,6 +48,7 @@ export default function ChatDrawer({ onClose, initialMessages = [] }: ChatDrawer
     sessionId,
     accessToken: session?.access_token ?? '',
     initialMessages,
+    tutorialMessage,
   });
 
   const hasMessages = messages.length > 0;
@@ -77,6 +70,12 @@ export default function ChatDrawer({ onClose, initialMessages = [] }: ChatDrawer
     return () => window.removeEventListener('keydown', onKey);
   }, [onClose]);
 
+  useEffect(() => {
+    if (!manageFocus || hasManagedFocus.current) return;
+    hasManagedFocus.current = true;
+    closeButton.current?.focus();
+  }, [manageFocus]);
+
   const showStarters = !hasMessages && starters.length > 0;
   const showSuggestions = hasMessages && !isStreaming && suggestions.length > 0;
 
@@ -96,6 +95,8 @@ export default function ChatDrawer({ onClose, initialMessages = [] }: ChatDrawer
 
         {/* Panel Wrapper for Animation */}
         <motion.div
+          role={manageFocus ? 'dialog' : undefined}
+          aria-label={manageFocus ? 'Cloudinha' : undefined}
           initial={{ 
             opacity: 0, 
             x: isMobile ? 0 : "100%", 
@@ -154,6 +155,8 @@ export default function ChatDrawer({ onClose, initialMessages = [] }: ChatDrawer
               </div>
             </div>
             <button
+              ref={closeButton}
+              type="button"
               onClick={onClose}
               className="flex items-center justify-center w-8 h-8 rounded-xl transition-all hover:bg-black/5 text-nubo-nav-inactive hover:text-nubo-text-head"
               aria-label="Fechar chat"
@@ -197,6 +200,8 @@ export default function ChatDrawer({ onClose, initialMessages = [] }: ChatDrawer
           <div className="flex-shrink-0 pt-2 bg-white/80 border-t border-nubo-line/30 pb-[calc(1rem+env(safe-area-inset-bottom))] md:pb-3">
             <ChatInput
               onSend={handleSend}
+              initialValue={readCloudinhaDraft(sessionId)}
+              onDraftChange={(value) => writeCloudinhaDraft(sessionId, value)}
               disabled={isStreaming}
               placeholder={user ? 'Digite sua mensagem...' : 'Entre para conversar com a Cloudinha...'}
             />

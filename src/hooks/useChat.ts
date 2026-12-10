@@ -3,7 +3,7 @@
 // useChat — Sprint 03 Épico 1C
 // Manages chat UI state: messages, streaming, tool activity, and follow-up suggestions.
 
-import { useState, useCallback, useEffect } from 'react';
+import { useState, useCallback, useEffect, useRef } from 'react';
 import { streamChat, type ChatMessage, type ChatEvent } from '@/services/chatService';
 import { supabase } from '@/lib/supabase';
 
@@ -18,6 +18,7 @@ interface UseChatOptions {
   sessionId: string;
   accessToken: string;
   initialMessages?: ChatMessage[];
+  tutorialMessage?: ChatMessage | null;
 }
 
 export function useChat({
@@ -27,15 +28,20 @@ export function useChat({
   sessionId,
   accessToken,
   initialMessages = [],
+  tutorialMessage,
 }: UseChatOptions) {
   const [messages, setMessages] = useState<ChatMessage[]>(initialMessages);
   const [isStreaming, setIsStreaming] = useState(false);
   const [activeTool, setActiveTool] = useState<string | null>(null);
   const [suggestions, setSuggestions] = useState<string[]>([]);
+  const activeRequest = useRef<AbortController | null>(null);
+
+  useEffect(() => () => activeRequest.current?.abort(), []);
 
   // Carregar histórico da sessão ao montar o drawer
   useEffect(() => {
     if (!sessionId || !supabase) return;
+    let cancelled = false;
 
     async function loadHistory() {
       try {
@@ -46,7 +52,7 @@ export function useChat({
           .neq('sender', 'system')
           .order('created_at', { ascending: true });
 
-        if (error || !data || data.length === 0) return;
+        if (cancelled || error || !data || data.length === 0) return;
 
         const historical: ChatMessage[] = data.map((row: { id: string; sender: string; content: string; created_at: string }) => ({
           id: row.id,
@@ -68,6 +74,7 @@ export function useChat({
     }
 
     loadHistory();
+    return () => { cancelled = true; };
   // Executa apenas na montagem; sessionId não muda durante o ciclo de vida do drawer
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -75,7 +82,9 @@ export function useChat({
   const sendMessage = useCallback(
     async (input: string) => {
       const trimmed = input.trim();
-      if (!trimmed || isStreaming) return;
+      if (!trimmed || !sessionId || activeRequest.current) return;
+      const controller = new AbortController();
+      activeRequest.current = controller;
 
       const userMsg: ChatMessage = {
         id: genId(),
@@ -107,12 +116,15 @@ export function useChat({
             ui_context: { current_page: pageRoute },
           },
           accessToken,
+          controller.signal,
         );
 
         for await (const event of stream) {
+          if (controller.signal.aborted) break;
           applyEvent(event, modelMsgId);
         }
       } catch {
+        if (controller.signal.aborted) return;
         setMessages((prev) =>
           prev.map((m) =>
             m.id === modelMsgId
@@ -125,12 +137,15 @@ export function useChat({
           ),
         );
       } finally {
-        setIsStreaming(false);
-        setActiveTool(null);
+        activeRequest.current = null;
+        if (!controller.signal.aborted) {
+          setIsStreaming(false);
+          setActiveTool(null);
+        }
       }
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [userId, profileId, pageRoute, sessionId, accessToken, isStreaming],
+    [userId, profileId, pageRoute, sessionId, accessToken],
   );
 
   function applyEvent(event: ChatEvent, modelMsgId: string) {
@@ -167,5 +182,15 @@ export function useChat({
     }
   }
 
-  return { messages, isStreaming, activeTool, suggestions, sendMessage };
+  // Keep the streaming tutorial separate from history and user input.
+  // Its stable ID updates a single message in chronological order.
+  let visibleMessages = messages;
+  if (tutorialMessage && !messages.some((message) => message.id === tutorialMessage.id)) {
+    const index = messages.findIndex((message) => message.timestamp > tutorialMessage.timestamp);
+    visibleMessages = index === -1
+      ? [...messages, tutorialMessage]
+      : [...messages.slice(0, index), tutorialMessage, ...messages.slice(index)];
+  }
+
+  return { messages: visibleMessages, isStreaming, activeTool, suggestions, sendMessage };
 }

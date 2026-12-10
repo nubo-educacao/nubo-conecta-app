@@ -1,74 +1,136 @@
 'use client';
 
-import { useState, useRef, useEffect } from 'react';
-import { CloudLightning, X } from 'lucide-react';
+import { useRef, useEffect, useLayoutEffect, useSyncExternalStore, type MouseEvent } from 'react';
+import { X } from 'lucide-react';
 import Image from 'next/image';
 import ChatDrawer from './ChatDrawer';
 import { useSystemIntents } from '@/hooks/useSystemIntents';
 import { useAuth } from '@/contexts/AuthContext';
 import { useChatVisibility } from '@/contexts/ChatVisibilityContext';
-import { type ChatMessage } from '@/services/chatService';
+import {
+  bindCloudinhaSession, cloudinhaAuthSessionClaim, getCloudinhaSession, getServerCloudinhaSession,
+  readCloudinhaSession, subscribeToCloudinhaSession, writeCloudinhaSession,
+} from '@/lib/cloudinhaSession';
 
-const SESSION_KEY = 'nubo_chat_session';
-function getOrCreateSessionId(): string {
-  if (typeof window === 'undefined') return Math.random().toString(36).slice(2);
-  const existing = sessionStorage.getItem(SESSION_KEY);
-  if (existing) return existing;
-  const id = Math.random().toString(36).slice(2) + Date.now().toString(36);
-  sessionStorage.setItem(SESSION_KEY, id);
-  return id;
+const INVITE_DISMISSED = 'nubo_cloudinha_invite_dismissed';
+const INVITE_CHANGED = 'cloudinha-invite-changed';
+const cloudinhaLabels = {
+  open: 'Abrir Cloudinha',
+  close: 'Fechar Cloudinha',
+  invite: 'Conheça a Cloudinha',
+  dismiss: 'Dispensar convite da Cloudinha',
+};
+
+function subscribeToInvite(onChange: () => void) {
+  window.addEventListener(INVITE_CHANGED, onChange);
+  return () => window.removeEventListener(INVITE_CHANGED, onChange);
+}
+
+function isInviteDismissed() {
+  return Boolean(readCloudinhaSession(INVITE_DISMISSED));
+}
+
+function hideInvite() {
+  writeCloudinhaSession(INVITE_DISMISSED, 'true');
+  window.dispatchEvent(new Event(INVITE_CHANGED));
 }
 
 export default function ChatFAB() {
-  const { user, session } = useAuth();
-  const sessionId = getOrCreateSessionId();
+  const { user, session, loading } = useAuth();
+  const userId = user?.id ?? '';
+  const accessToken = session?.access_token ?? '';
+  const claim = cloudinhaAuthSessionClaim(accessToken);
+  const scope = JSON.stringify([userId, claim ?? accessToken]);
+  const owner = userId ? (claim && 'authenticated:' + claim) : 'anonymous';
+  const authReady = !loading && Boolean(userId) === Boolean(accessToken);
+  const boundSession = useSyncExternalStore(subscribeToCloudinhaSession, getCloudinhaSession, getServerCloudinhaSession);
+  useLayoutEffect(() => {
+    if (authReady) bindCloudinhaSession(scope, owner);
+  }, [scope, owner, authReady]);
+  const sessionId = authReady && boundSession?.scope === scope ? boundSession.id : '';
+  const inviteDismissed = useSyncExternalStore(subscribeToInvite, isInviteDismissed, () => true);
+  const fab = useRef<HTMLButtonElement>(null);
 
-  // Snapshot das mensagens pendentes capturado no momento da abertura
-  const [drawerMessages, setDrawerMessages] = useState<ChatMessage[]>([]);
   const { isOpen, setIsOpen } = useChatVisibility();
 
-  // pendingMessagesRef: sempre tem o value mais atual do pendingMessages
-  // Usado pelo onOpen para leitura síncrona sem depender de closure
-  const pendingMessagesRef = useRef<ChatMessage[]>([]);
-
-  const { 
+  const {
     pendingMessages, 
     unreadCount, 
     hasPriorityMessage, 
     shouldOpenDrawer, 
-    setShouldOpenDrawer,
-    consumeMessages 
+    clearDrawerRequest,
+    onDrawerClosed,
+    voluntaryLanding,
+    requestTutorial,
+    tutorialMessage,
   } = useSystemIntents({
-    userId: user?.id ?? '',
-    profileId: user?.id ?? '',
+    userId,
+    profileId: userId,
     sessionId,
-    accessToken: session?.access_token ?? '',
+    accessToken,
     isDrawerOpen: isOpen,
+    authLoading: loading,
   });
-
-  // Sincronizar ref com o state atual (síncrono, sem delay de useEffect)
-  pendingMessagesRef.current = pendingMessages;
 
   useEffect(() => {
     if (shouldOpenDrawer) {
-      setDrawerMessages([...pendingMessagesRef.current]);
       setIsOpen(true);
-      setShouldOpenDrawer(false);
+      clearDrawerRequest();
     }
-  }, [shouldOpenDrawer, setShouldOpenDrawer, setIsOpen]);
+  }, [shouldOpenDrawer, clearDrawerRequest, setIsOpen]);
+
+  function dismissInvite(event: MouseEvent<HTMLButtonElement>) {
+    if (document.activeElement === event.currentTarget) fab.current?.focus();
+    hideInvite();
+  }
+
+  function closeDrawer() {
+    onDrawerClosed();
+    setIsOpen(false);
+    if (voluntaryLanding) fab.current?.focus();
+  }
+
+  function openDrawer() {
+    setIsOpen(true);
+    if (voluntaryLanding) {
+      hideInvite();
+      requestTutorial();
+    }
+  }
 
   function handleToggle() {
     if (isOpen) {
-      setIsOpen(false);
+      closeDrawer();
     } else {
-      // Abertura manual: captura snapshot atual das mensagens
-      setDrawerMessages([...pendingMessagesRef.current]);
-      setIsOpen(true);
+      openDrawer();
     }
   }
 
   return (
     <>
+      {voluntaryLanding && !isOpen && !inviteDismissed && (
+        <div
+          className="fixed right-4 z-30 flex max-w-[calc(100vw-2rem)] items-center gap-1 rounded-2xl border border-nubo-line bg-white p-1 text-nubo-primary-dark shadow-md"
+          style={{ bottom: 'calc(env(safe-area-inset-bottom) + 172px)' }}
+        >
+          <button
+            type="button"
+            className="min-h-11 rounded-xl px-3 text-sm font-semibold focus-visible:outline focus-visible:outline-2 focus-visible:outline-nubo-primary-dark"
+            onClick={openDrawer}
+          >
+            {cloudinhaLabels.invite}
+          </button>
+          <button
+            type="button"
+            className="flex size-11 shrink-0 items-center justify-center rounded-xl focus-visible:outline focus-visible:outline-2 focus-visible:outline-nubo-primary-dark"
+            aria-label={cloudinhaLabels.dismiss}
+            onClick={dismissInvite}
+          >
+            <X size={18} aria-hidden="true" />
+          </button>
+        </div>
+      )}
+
       {/* Background Pulse Animation */}
       {!isOpen && hasPriorityMessage && (
         <div
@@ -93,34 +155,35 @@ export default function ChatFAB() {
 
       {/* FAB button */}
       <button
+        ref={fab}
+        type="button"
         onClick={handleToggle}
-        className="fixed z-30 flex items-center justify-center rounded-full shadow-lg transition-all hover:scale-105 active:scale-95"
+        className="fixed z-30 flex items-center justify-center rounded-full bg-nubo-primary-dark shadow-lg transition-all hover:scale-105 active:scale-95 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-nubo-primary-dark"
         style={{
           bottom: 'calc(env(safe-area-inset-bottom) + 112px)',
           right: '16px',
           width: 52,
           height: 52,
-          background: isOpen
-            ? 'rgba(255,255,255,0.9)'
-            : 'linear-gradient(135deg, #3092bb 0%, #024F86 100%)',
-          border: isOpen ? '2px solid rgba(56,177,228,0.4)' : (!isOpen && hasPriorityMessage ? '2px solid rgba(56,177,228,0.7)' : 'none'),
+          backgroundColor: isOpen ? 'rgba(255,255,255,0.9)' : undefined,
+          border: isOpen ? '2px solid rgba(56,177,228,0.4)' : '2px solid white',
           boxShadow: !isOpen && hasPriorityMessage
             ? '0 8px 32px rgba(56,177,228,0.55)'
             : '0 8px 24px rgba(2,79,134,0.35)',
         }}
-        aria-label={isOpen ? 'Fechar Cloudinha' : 'Abrir Cloudinha'}
+        aria-label={isOpen ? cloudinhaLabels.close : cloudinhaLabels.open}
+        aria-expanded={isOpen}
       >
         {isOpen ? (
           <X size={22} style={{ color: '#3092bb' }} />
         ) : (
-          <div className="relative w-full h-full rounded-full overflow-hidden">
-            <Image
-              src="/assets/cloudinha.jpeg"
-              alt="Cloudinha"
-              fill
-              className="object-cover"
-            />
-          </div>
+          <Image
+            src="/assets/cloudinha-oficial.png"
+            alt=""
+            width={1122}
+            height={850}
+            sizes="40px"
+            className="aspect-[1122/850] h-auto w-10 object-contain"
+          />
         )}
 
         {/* Badge de notificação */}
@@ -150,11 +213,14 @@ export default function ChatFAB() {
         )}
       </button>
 
-      {/* Drawer — drawerMessages é setado no mesmo ciclo que isOpen=true */}
       {isOpen && (
         <ChatDrawer
-          onClose={() => setIsOpen(false)}
-          initialMessages={drawerMessages}
+          key={sessionId || 'pending-auth'}
+          onClose={closeDrawer}
+          sessionId={sessionId}
+          initialMessages={pendingMessages}
+          tutorialMessage={tutorialMessage}
+          manageFocus={voluntaryLanding}
         />
       )}
     </>

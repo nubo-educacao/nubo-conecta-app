@@ -42,6 +42,7 @@ const CLOUDINHA_URL =
 export async function* streamChat(
   request: ChatRequest,
   token: string,
+  signal?: AbortSignal,
 ): AsyncGenerator<ChatEvent> {
   let response: Response;
 
@@ -53,6 +54,7 @@ export async function* streamChat(
         Authorization: `Bearer ${token}`,
       },
       body: JSON.stringify(request),
+      signal,
     });
   } catch {
     yield { type: 'error', message: 'Não foi possível conectar à Cloudinha. Verifique sua conexão.' };

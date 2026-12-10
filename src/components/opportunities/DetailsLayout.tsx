@@ -643,7 +643,7 @@ export default function DetailsLayout({
               onClick={() => {
                 window.dispatchEvent(
                   new CustomEvent('cloudinha-intent', {
-                    detail: { type: 'explain_match', metadata: { opportunity_id: opportunity.id } }
+                    detail: { type: 'explain_match', source: 'user_action', metadata: { opportunity_id: opportunity.id } }
                   })
                 );
               }}
