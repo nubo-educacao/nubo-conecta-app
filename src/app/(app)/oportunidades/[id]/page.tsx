@@ -5,6 +5,7 @@
 export const dynamic = 'force-dynamic';
 export const revalidate = 0;
 
+import { inheritedCycle, type ProgramCycle } from '@/lib/programCycle';
 import { cookies } from 'next/headers';
 import { createServerClient } from '@supabase/ssr';
 import { notFound } from 'next/navigation';
@@ -120,7 +121,7 @@ async function getOpportunity(unifiedId: string): Promise<[IUnifiedOpportunity, 
 
     let programQuery = supabase
       .from('programs')
-      .select('status, redirect_url, starts_at, ends_at, prev_program_id')
+      .select('id, status, redirect_url, starts_at, ends_at')
       .eq('type', programType);
 
     if (latestOpportunity && latestOpportunity.year) {
@@ -148,17 +149,13 @@ async function getOpportunity(unifiedId: string): Promise<[IUnifiedOpportunity, 
       oppData.external_redirect_enabled = !!programData.redirect_url;
       console.log(`[getOpportunity] Enriched ${unifiedId}: status=${programData.status}, redirect=${programData.redirect_url}`);
 
-      // Se o ciclo vigente foi clonado de um ciclo anterior, os dados de vagas ainda
-      // refletem aquele ciclo de origem — usado para o rótulo "* Vagas referentes ao Ciclo X.Y".
-      if (programData.prev_program_id) {
-        const { data: prevProgram } = await supabase
-          .from('programs')
-          .select('cycle_year, cycle_semester')
-          .eq('id', programData.prev_program_id)
-          .maybeSingle();
-        if (prevProgram) {
-          oppData.vacancies_source_cycle = `${prevProgram.cycle_year}.${prevProgram.cycle_semester}`;
-        }
+      // Notas e vagas podem ter sido clonadas de um ciclo anterior: a tela diz de qual.
+      // '*' porque as colunas de origem podem ainda não existir no banco.
+      const { data: programs } = await supabase.from('programs').select('*').eq('type', programType);
+      const current = (programs as ProgramCycle[] | null)?.find(p => p.id === programData.id);
+      if (programs && current) {
+        oppData.cutoff_source_cycle = inheritedCycle(current, programs, 'cutoff');
+        oppData.vacancies_source_cycle = inheritedCycle(current, programs, 'vacancies');
       }
     } else {
       console.warn(`[getOpportunity] No program found for ${unifiedId} (type=${programType}). Status remains '${oppData.status}'.`);
@@ -230,6 +227,7 @@ async function getOpportunity(unifiedId: string): Promise<[IUnifiedOpportunity, 
     weights:                  oppData.weights,
     description:              description,
     vacancies_source_cycle:   oppData.vacancies_source_cycle,
+    cutoff_source_cycle:      oppData.cutoff_source_cycle,
   }, bestConcurrencyType, bestMatch];
 }
 

@@ -5,6 +5,7 @@
 
 import { createServerClient } from '@supabase/ssr';
 import { cookies } from 'next/headers';
+import { cardCutoffCycle, type ProgramCycle } from '@/lib/programCycle';
 import type { IUnifiedOpportunity, OpportunityCategory, OpportunitySourceType } from '@/types/opportunities';
 
 // Row shape returned by v_unified_opportunities — maps directly to view columns
@@ -138,7 +139,7 @@ async function enrichMecOpportunities(
   // 2. Fetch all programs
   const { data: programs, error: programsError } = await supabase
     .from('programs')
-    .select('type, cycle_year, cycle_semester, status, redirect_url, starts_at, ends_at');
+    .select('*'); // tabela pequena; '*' tolera as colunas de origem ainda não migradas
 
   if (programsError) {
     console.error('[enrichMecOpportunities] Failed to fetch programs:', programsError.message);
@@ -154,6 +155,7 @@ async function enrichMecOpportunities(
 
     opportunities.forEach(opp => {
       if (!opp.is_partner) {
+        opp.cutoff_cycle = cardCutoffCycle(opp, programs as ProgramCycle[]);
         const cid = opp.id.replace('mec_', '');
         const cycle = latestCycleMap.get(cid);
         if (cycle) {

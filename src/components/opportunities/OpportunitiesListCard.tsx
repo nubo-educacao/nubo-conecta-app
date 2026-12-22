@@ -84,6 +84,8 @@ interface OpportunitiesListCardProps {
   bestIsCota?: boolean;
   /** Ciclo de origem dos dados de vagas (ex: "2025.2"), quando as vagas vêm de um ciclo clonado */
   vacanciesCycleLabel?: string;
+  /** Ciclo de origem das notas de corte (ex: "2026.1"), quando foram clonadas de um ciclo anterior */
+  cutoffCycleLabel?: string;
 }
 
 export const getTagStyle = (tag: string) => {
@@ -127,7 +129,14 @@ const getShiftDetails = (shift: string) => {
 };
 
 
-export default function OpportunitiesListCard({ opportunities, highlightedOpportunityId, bestConcurrencyType, bestOpportunityId, bestIsCota, vacanciesCycleLabel }: OpportunitiesListCardProps) {
+export default function OpportunitiesListCard({ opportunities, highlightedOpportunityId, bestConcurrencyType, bestOpportunityId, bestIsCota, vacanciesCycleLabel, cutoffCycleLabel }: OpportunitiesListCardProps) {
+
+  // A nota pode ter sido buscada em outro ciclo só para esta linha; senão vale a origem do ciclo.
+  const cutoffCycleOf = (opp: Opportunity): string => {
+    const cycle = (year?: number | null, semester?: string | null) =>
+      year ? `${year}${semester ? `.${semester}` : ''}` : '';
+    return cycle(opp.cutoff_score_year, opp.cutoff_score_semester) || cutoffCycleLabel || cycle(opp.year, opp.semester);
+  };
 
   const isSisu = opportunities[0]?.opportunity_type?.toLowerCase() === 'sisu';
   const isProuni = opportunities[0]?.opportunity_type?.toLowerCase() === 'prouni';
@@ -324,9 +333,7 @@ export default function OpportunitiesListCard({ opportunities, highlightedOpport
                           </span>
                         </div>
                         <span className="text-[9px] text-[#636E7C] font-medium">
-                          Nota de corte {opp.cutoff_score_year
-                            ? `(${opp.cutoff_score_year}${opp.cutoff_score_semester ? `.${opp.cutoff_score_semester}` : ''})`
-                            : 'final'}
+                          {opp.cutoff_score ? `Nota de corte ${cutoffCycleOf(opp)}`.trim() : 'Sem nota de corte'}
                         </span>
                       </div>
                     </td>

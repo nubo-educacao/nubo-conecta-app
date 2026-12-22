@@ -770,7 +770,9 @@ export default function DetailsLayout({
                 }, 0);
                 return totalVagas > 0 ? totalVagas : (Number(opportunity.nu_vagas_autorizadas) || null);
               })()}
-              source_cycle_label={opportunity.vacancies_source_cycle}
+              source_cycle_label={opportunity.opportunity_type?.toLowerCase() === 'prouni'
+                ? opportunity.vacancies_source_cycle ?? opportunity.cutoff_source_cycle
+                : opportunity.cutoff_source_cycle}
             />
 
             {(opportunity.weights || opportunity.opportunity_type === 'prouni') && (
@@ -834,6 +836,7 @@ export default function DetailsLayout({
               bestOpportunityId={!opportunity.is_partner ? bestOpportunityId : undefined}
               bestIsCota={bestIsCota}
               vacanciesCycleLabel={opportunity.vacancies_source_cycle}
+              cutoffCycleLabel={opportunity.cutoff_source_cycle}
             />
 
 

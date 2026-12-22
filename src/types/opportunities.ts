@@ -33,4 +33,8 @@ export interface IUnifiedOpportunity {
   weights?: { redacao?: number; matematica?: number; linguagens?: number; humanas?: number; natureza?: number; };
   /** Ciclo de origem dos dados de vagas (ex: "2025.2"), quando o ciclo vigente foi clonado de um ciclo anterior */
   vacancies_source_cycle?: string;
+  /** Ciclo de origem das notas de corte (ex: "2026.1"), quando foram clonadas de um ciclo anterior */
+  cutoff_source_cycle?: string;
+  /** Ciclo da nota de corte exibida no card do catálogo, clonada ou não */
+  cutoff_cycle?: string;
 }

@@ -1,5 +1,6 @@
 "use client";
 
+import { withCutoffCycle } from '@/lib/programCycle';
 import { useEffect, useState, useRef } from "react";
 import { useParams, useRouter } from "next/navigation";
 import { motion, AnimatePresence } from "framer-motion";
@@ -520,7 +521,7 @@ export default function PartnerFormsPage() {
       }
     }
 
-    setBetterOpportunities(fetchedOpps);
+    setBetterOpportunities(await withCutoffCycle(supabase, fetchedOpps));
   };
 
   const handlePrepareReview = async (data: Record<string, unknown>) => {
