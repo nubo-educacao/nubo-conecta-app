@@ -7,6 +7,7 @@
 //   - Empty state quando sem oportunidades
 //   - Localização exibida quando disponível
 
+import { withCutoffCycle } from '@/lib/programCycle';
 import { createServerClient } from '@supabase/ssr';
 import { cookies } from 'next/headers';
 import { notFound } from 'next/navigation';
@@ -81,7 +82,7 @@ export default async function InstitutionDetailPage({ params, searchParams }: Pa
     .order('created_at', { ascending: false })
     .range((currentPage - 1) * pageSize, currentPage * pageSize - 1);
 
-  const opportunities: IUnifiedOpportunity[] = (oppRows ?? []).map((row: any) => ({
+  const opportunities: IUnifiedOpportunity[] = await withCutoffCycle(supabase, (oppRows ?? []).map((row: any) => ({
     id: row.unified_id,
     title: row.title,
     institution_name: row.provider_name,
@@ -108,7 +109,7 @@ export default async function InstitutionDetailPage({ params, searchParams }: Pa
     external_redirect: row.external_redirect_url
       ? { enabled: row.external_redirect_enabled, url: row.external_redirect_url }
       : undefined,
-  }));
+  }) as IUnifiedOpportunity));
 
   // ── Fetch MEC Dates se for Sisu ou Prouni ─────────────────────────────────
   let mecImportantDates: { title: string; start_date: string; end_date: string | null }[] = [];

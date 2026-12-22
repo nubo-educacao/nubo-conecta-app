@@ -7,6 +7,7 @@ import { supabase } from "@/lib/supabase";
 import OpportunityCarousel from "@/components/home/OpportunityCarousel";
 import InstitutionCarousel from "@/components/home/InstitutionCarousel";
 import { SURFACES } from "@/lib/surfaces";
+import { withCutoffCycle } from "@/lib/programCycle";
 import type { IUnifiedOpportunity } from "@/types/opportunities";
 import type { UnifiedInstitution } from "@/types/institutions";
 import { useFavorites } from "@/contexts/FavoritesContext";
@@ -95,7 +96,7 @@ export default function FavoritosTab({ userId }: FavoritosTabProps) {
       }
     }
 
-    setAllOpportunities(mappedOpps);
+    setAllOpportunities(await withCutoffCycle(supabase, mappedOpps));
     setAllInstitutions(mappedInsts);
     setLoading(false);
   }

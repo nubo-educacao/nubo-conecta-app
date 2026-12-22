@@ -297,7 +297,7 @@ export default function OpportunityCard({
               <div className="flex items-center gap-2 text-[13px] font-medium text-[#3A424E]/70">
                 <GraduationCap size={14} strokeWidth={1.5} className="shrink-0" style={{ color: currentTheme.btnText }} />
                 <span className="truncate">
-                  Corte: {minCutoff?.toFixed(1) || '---'} a {maxCutoff?.toFixed(1) || '---'}
+                  Corte{opportunity.cutoff_cycle ? ` ${opportunity.cutoff_cycle}` : ''}: {minCutoff?.toFixed(1) || '---'} a {maxCutoff?.toFixed(1) || '---'}
                 </span>
               </div>
             ) : (
