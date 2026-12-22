@@ -66,6 +66,7 @@ describe('MatchOnboardingForm — Fluxo de 3 Passos', () => {
     fireEvent.change(screen.getByPlaceholderText(/Ex: Maria Oliveira Santos/i), { target: { value: 'João Silva' } });
     fireEvent.change(screen.getByLabelText(/Data de Nascimento/i), { target: { value: '2000-01-01' } });
     fireEvent.change(screen.getByLabelText(/Escolaridade/i), { target: { value: 'Ensino Médio Completo' } });
+    fireEvent.change(screen.getByLabelText(/Tipo de Escola/i), { target: { value: 'Escola pública' } });
     
     // Endereço
     fireEvent.change(screen.getByPlaceholderText(/00000-000/i), { target: { value: '01001000' } });
@@ -99,6 +100,7 @@ describe('MatchOnboardingForm — Fluxo de 3 Passos', () => {
     fireEvent.change(screen.getByPlaceholderText(/Ex: Maria Oliveira Santos/i), { target: { value: 'João Silva' } });
     fireEvent.change(screen.getByLabelText(/Data de Nascimento/i), { target: { value: '2000-01-01' } });
     fireEvent.change(screen.getByLabelText(/Escolaridade/i), { target: { value: 'Ensino Médio Completo' } });
+    fireEvent.change(screen.getByLabelText(/Tipo de Escola/i), { target: { value: 'Escola pública' } });
     fireEvent.change(screen.getByPlaceholderText(/00000-000/i), { target: { value: '01001000' } });
     
     await waitFor(() => expect(screen.getByDisplayValue(/São Paulo/i)).toBeInTheDocument());
