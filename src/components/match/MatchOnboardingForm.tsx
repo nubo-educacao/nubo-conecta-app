@@ -26,6 +26,8 @@ import { generateMatch, generateMatchAsync, getMatchStatus } from '@/services/ma
 import { trackCompleteRegistration } from '@/lib/analytics';
 import IncomeCalculatorField, { IncomeCalculatorValue } from '@/components/forms/ui-components/IncomeCalculatorField';
 import { fetchAvailableCategories, type AvailableCategory } from '@/lib/availableCategories';
+import { getNuboPrefillOffer, type PrefillData, type PrefillField } from '@/services/nuboPrefillService';
+import NuboPrefillModal from '@/components/match/NuboPrefillModal';
 
 interface MatchOnboardingFormProps {
   userId: string;
@@ -361,13 +363,42 @@ export default function MatchOnboardingForm({ userId, onComplete }: MatchOnboard
     return () => document.removeEventListener('mousedown', handler);
   }, []);
 
+  // ── Dados da lista de alunos Nubo (NUB-RD-99) ──────────────────────────────
+  const [prefillOffer, setPrefillOffer] = useState<PrefillField[]>([]);
+
+  // Só completa o que está vazio: nunca troca o que a pessoa já salvou.
+  const applyPrefill = (data: PrefillData) => {
+    setFullName(prev => prev || data.full_name || '');
+    setBirthDate(prev => prev || data.birth_date || '');
+    setEducation(prev => prev || data.education || '');
+    setSchoolType(prev => prev || data.school_type || '');
+    setPrefillOffer([]);
+  };
+
   // ── Load Existing User Data ────────────────────────────────────────────────
   useEffect(() => {
+    let cancelled = false;
+
+    // Em segundo plano: demora ou erro aqui não pode segurar o cadastro.
+    async function checkPrefillOffer(profile: Partial<Record<PrefillField, string | null>> | null | undefined) {
+      try {
+        const fields = await getNuboPrefillOffer();
+        const missing = fields.filter(field =>
+          !profile?.[field] && !(field === 'school_type' && profile?.education === 'Ensino Fundamental'));
+        if (!cancelled) setPrefillOffer(missing);
+      } catch {
+        console.warn('Dados da lista de alunos Nubo indisponíveis; cadastro segue manual.');
+      }
+    }
+
     async function loadData() {
       try {
         setIsLoadingData(true);
+        setPrefillOffer([]);
         const data = await getUserOnboardingData(userId);
-        
+        if (cancelled) return;
+        void checkPrefillOffer(data.profile);
+
         if (data.profile) {
           setFullName(data.profile.full_name || '');
           setBirthDate(data.profile.birth_date || '');
@@ -439,10 +470,11 @@ export default function MatchOnboardingForm({ userId, onComplete }: MatchOnboard
       } catch (err) {
         console.error('Error loading onboarding data:', err);
       } finally {
-        setIsLoadingData(false);
+        if (!cancelled) setIsLoadingData(false);
       }
     }
     loadData();
+    return () => { cancelled = true; };
   }, [userId]);
 
   // ── UI Status ──────────────────────────────────────────────────────────────
@@ -785,6 +817,13 @@ export default function MatchOnboardingForm({ userId, onComplete }: MatchOnboard
 
   return (
     <div className="flex flex-col max-w-2xl mx-auto w-full animate-in fade-in duration-700">
+      {step === 1 && prefillOffer.length > 0 && (
+        <NuboPrefillModal
+          fields={prefillOffer}
+          onAccept={applyPrefill}
+          onDismiss={() => setPrefillOffer([])}
+        />
+      )}
       <StepIndicator />
 
       <div className="bg-white/20 backdrop-blur-xl border border-white/30 rounded-3xl p-6 md:p-8 shadow-2xl overflow-hidden relative group">
