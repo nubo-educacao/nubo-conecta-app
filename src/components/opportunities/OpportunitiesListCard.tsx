@@ -2,6 +2,7 @@
 
 import React from "react";
 import { motion } from "framer-motion";
+import type { PartialCutoff } from "@/lib/sisuPartialCutoff";
 import { Sun, Sunset, Moon, SunMoon, Laptop, Info, Award, Sparkles } from "lucide-react";
 
 export interface Opportunity {
@@ -14,6 +15,8 @@ export interface Opportunity {
   cutoff_score: number | null;
   cutoff_score_year?: number | null;
   cutoff_score_semester?: string | null;
+  /** Nota parcial do SiSU, só durante as inscrições. Nunca é a definitiva. */
+  partial_cutoff?: PartialCutoff;
   opportunity_type: string;
   year?: number;
   semester?: string;
@@ -144,6 +147,8 @@ export default function OpportunitiesListCard({ opportunities, highlightedOpport
   // ProUni só exibe a coluna quando ao menos uma modalidade tem nota de corte publicada
   const showCutoffColumn = !isProuni || opportunities.some(o => o.cutoff_score != null);
 
+  const partialSources = [...new Set(opportunities.flatMap(o => o.partial_cutoff?.source ?? []))];
+
   const renderTags = (tags: any) => {
     if (!tags || tags.length === 0) return null;
 
@@ -214,6 +219,7 @@ export default function OpportunitiesListCard({ opportunities, highlightedOpport
           <tbody className="divide-y divide-gray-50">
             {opportunities.map((opp) => {
               const { icon: Icon, label, color } = getShiftDetails(opp.shift);
+              const shownScore = opp.partial_cutoff?.score ?? opp.cutoff_score;
 
               // Destaque "Melhor Opção":
               // 1) Por id da opportunity (ProUni e SiSU): match_details.best_opportunity_id
@@ -329,11 +335,16 @@ export default function OpportunitiesListCard({ opportunities, highlightedOpport
                         <div className="flex items-center gap-1.5">
                           <Award size={14} className={isBest ? 'text-[#3092bb]' : 'text-[#FF9900]'} />
                           <span className={`text-sm font-black ${isBest ? 'text-[#3092bb]' : 'text-[#3A424E]'}`}>
-                            {opp.cutoff_score ? opp.cutoff_score.toFixed(1) : '---'}
+                            {shownScore ? shownScore.toFixed(1) : '---'}
                           </span>
                         </div>
+                        {opp.partial_cutoff && (
+                          <span className="text-[9px] text-[#B45309] font-bold">{opp.partial_cutoff.label}</span>
+                        )}
                         <span className="text-[9px] text-[#636E7C] font-medium">
-                          {opp.cutoff_score ? `Nota de corte ${cutoffCycleOf(opp)}`.trim() : 'Sem nota de corte'}
+                          {opp.partial_cutoff
+                            ? opp.cutoff_score ? `${cutoffCycleOf(opp)}: ${opp.cutoff_score.toFixed(1)}` : ''
+                            : opp.cutoff_score ? `Nota de corte ${cutoffCycleOf(opp)}`.trim() : 'Sem nota de corte'}
                         </span>
                       </div>
                     </td>
@@ -348,6 +359,14 @@ export default function OpportunitiesListCard({ opportunities, highlightedOpport
       {opportunities.length === 0 && (
         <div className="p-12 text-center">
           <p className="text-sm text-[#636E7C]">Nenhuma modalidade disponível para este curso.</p>
+        </div>
+      )}
+
+      {partialSources.length > 0 && (
+        <div className="px-6 py-3 border-t border-gray-50">
+          <p className="text-[10px] text-[#636E7C] leading-tight">
+            Nota parcial não é a nota final: ela muda até o fim das inscrições. Fonte: {partialSources.join(', ')}.
+          </p>
         </div>
       )}
 

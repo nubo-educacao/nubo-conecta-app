@@ -20,6 +20,8 @@ interface SisuProuniCardProps {
   total_vacancies?: number | null;
   /** Ciclo de origem (ex.: "2026.1") quando os dados são herdados de um ciclo anterior. */
   source_cycle_label?: string;
+  /** Ex.: "Parcial de hoje, 14h", quando a nota exibida é a parcial do SiSU. */
+  partial_label?: string;
 }
 
 export default function SisuProuniCard({
@@ -33,7 +35,8 @@ export default function SisuProuniCard({
   cycle_semester,
   nu_media_minima_enem,
   total_vacancies,
-  source_cycle_label
+  source_cycle_label,
+  partial_label
 }: SisuProuniCardProps) {
   const isSisu = opportunity_type.toLowerCase() === 'sisu';
   const accentColor = isSisu ? '#3092bb' : '#7030C2';
@@ -135,6 +138,7 @@ export default function SisuProuniCard({
                     <p className={`${hasInscritosOrAprovados ? 'text-xl' : 'text-sm'} font-black text-[#3A424E]`}>
                       {cutoffLabel}
                     </p>
+                    {partial_label && <p className="text-[10px] text-[#B45309] font-bold">{partial_label}</p>}
                   </div>
                 </div>
               )}
@@ -205,7 +209,7 @@ export default function SisuProuniCard({
         {source_cycle_label && (
           <div className="pt-2">
             <p className="text-[11px] text-[#636E7C] leading-tight">
-              * Dados baseados no ciclo {source_cycle_label} do MEC. A concorrência pode variar conforme a demanda atual.
+              * {partial_label ? 'Demais dados baseados' : 'Dados baseados'} no ciclo {source_cycle_label} do MEC. A concorrência pode variar conforme a demanda atual.
             </p>
           </div>
         )}
