@@ -6,6 +6,7 @@ export const dynamic = 'force-dynamic';
 export const revalidate = 0;
 
 import { inheritedCycle, type ProgramCycle } from '@/lib/programCycle';
+import { getPartialCutoffs } from '@/lib/sisuPartialCutoff';
 import { cookies } from 'next/headers';
 import { createServerClient } from '@supabase/ssr';
 import { notFound } from 'next/navigation';
@@ -260,9 +261,12 @@ async function getRelatedOpportunities(unifiedId: string): Promise<Opportunity[]
 
   const oppIds = related.map(r => r.id);
 
-  const [ { data: sisuVacancies }, { data: prouniVacancies } ] = await Promise.all([
+  const sisuIds = related.filter(r => r.opportunity_type === 'sisu').map(r => r.id);
+
+  const [ { data: sisuVacancies }, { data: prouniVacancies }, partialCutoffs ] = await Promise.all([
     supabase.from('opportunities_sisu_vacancies').select('*').in('opportunity_id', oppIds),
     supabase.from('opportunities_prouni_vacancies').select('*').in('opportunity_id', oppIds),
+    getPartialCutoffs(supabase, sisuIds),
   ]);
 
   const mapped = related.map(r => {
@@ -318,6 +322,7 @@ async function getRelatedOpportunities(unifiedId: string): Promise<Opportunity[]
       cutoff_score,
       cutoff_score_year,
       cutoff_score_semester,
+      partial_cutoff: partialCutoffs[r.id],
       opportunity_type: r.opportunity_type,
       year: r.year,
       semester: r.semester,

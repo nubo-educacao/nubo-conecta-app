@@ -12,6 +12,7 @@ import {
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { cn } from '@/lib/utils';
+import { latestPartialRange } from '@/lib/sisuPartialCutoff';
 import type { IUnifiedOpportunity } from '@/types/opportunities';
 import SisuProuniCard from './SisuProuniCard';
 import PartnerDescriptionCard from './PartnerDescriptionCard';
@@ -113,6 +114,7 @@ export default function DetailsLayout({
   );
 
   const isPartner = opportunity.is_partner;
+  const partialRange = latestPartialRange(relatedOpportunities);
   const shouldPortalCta = isDesktop && portalTarget !== null;
 
   React.useEffect(() => {
@@ -751,11 +753,12 @@ export default function DetailsLayout({
               cycle_year={relatedOpportunities[0]?.year}
               cycle_semester={relatedOpportunities[0]?.semester}
               qt_inscricao_prev={opportunity.qt_inscricao_current ?? opportunity.qt_inscricao_prev}
-              min_cutoff_score={(() => {
+              partial_label={partialRange?.label}
+              min_cutoff_score={partialRange?.min ?? (() => {
                 const validScores = relatedOpportunities.map(o => o.cutoff_score).filter((s): s is number => s != null);
                 return validScores.length > 0 ? Math.min(...validScores) : (opportunity.min_cutoff_score_current ?? opportunity.min_cutoff_score_prev ?? null);
               })()}
-              max_cutoff_score={(() => {
+              max_cutoff_score={partialRange?.max ?? (() => {
                 const validScores = relatedOpportunities.map(o => o.cutoff_score).filter((s): s is number => s != null);
                 return validScores.length > 0 ? Math.max(...validScores) : (opportunity.max_cutoff_score_current ?? opportunity.max_cutoff_score_prev ?? null);
               })()}
